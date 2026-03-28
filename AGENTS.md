@@ -3,7 +3,7 @@
 ## Project Identity
 - Project name: `browser-game`
 - Public repo: `https://github.com/mvs5465-test/browser-game`
-- Live site (GitHub Pages): `https://mvs5465.github.io/browser-game/`
+- Live site (GitHub Pages): `https://mvs5465-test.github.io/browser-game/`
 
 ## Product Direction
 - Browser-based game stub for future development.

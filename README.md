@@ -1,6 +1,6 @@
 # Browser Game
 
-Live demo: https://mvs5465.github.io/browser-game/
+Live demo: https://mvs5465-test.github.io/browser-game/
 
 Static browser-game starter in plain HTML, CSS, and JavaScript. The current content is intentionally placeholder-only so the repo and Pages site are ready before gameplay work starts.
 
