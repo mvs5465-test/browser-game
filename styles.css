@@ -1,0 +1,156 @@
+:root {
+    color-scheme: dark;
+    --bg-top: #102033;
+    --bg-bottom: #05080d;
+    --panel: rgba(10, 16, 24, 0.78);
+    --panel-border: rgba(155, 201, 255, 0.18);
+    --text-main: #f4f7fb;
+    --text-muted: #aeb9c7;
+    --accent: #8bd3ff;
+    --accent-strong: #54bdf7;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    color: var(--text-main);
+    background:
+        radial-gradient(circle at top left, rgba(139, 211, 255, 0.18), transparent 28%),
+        radial-gradient(circle at right 20% bottom 10%, rgba(84, 189, 247, 0.12), transparent 24%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+}
+
+.shell {
+    width: min(980px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: 40px 0 56px;
+}
+
+.hero {
+    margin-bottom: 24px;
+}
+
+.eyebrow {
+    margin: 0 0 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 0.75rem;
+    color: var(--accent);
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(3rem, 10vw, 5.5rem);
+    line-height: 0.92;
+}
+
+.copy {
+    max-width: 46rem;
+    margin: 16px 0 0;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
+.panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.panel-card,
+.console {
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    background: var(--panel);
+    backdrop-filter: blur(10px);
+}
+
+.panel-card {
+    padding: 18px;
+}
+
+.card-label {
+    margin: 0 0 8px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+}
+
+.card-value {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.console {
+    padding: 20px;
+}
+
+.console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.console-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+button {
+    border: 0;
+    border-radius: 999px;
+    padding: 12px 18px;
+    font: inherit;
+    font-weight: 700;
+    color: #062130;
+    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+    cursor: pointer;
+}
+
+button:hover {
+    filter: brightness(1.05);
+}
+
+.log {
+    min-height: 180px;
+    padding: 16px;
+    border-radius: 14px;
+    background: rgba(3, 8, 15, 0.6);
+    color: var(--text-muted);
+    font-family: "SFMono-Regular", "Consolas", monospace;
+    line-height: 1.6;
+}
+
+.log p {
+    margin: 0;
+}
+
+.log p + p {
+    margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+    .shell {
+        width: min(100% - 20px, 980px);
+        padding-top: 24px;
+    }
+
+    .console-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    button {
+        width: 100%;
+    }
+}
