@@ -1,13 +1,13 @@
 :root {
     color-scheme: dark;
-    --bg-top: #102033;
-    --bg-bottom: #05080d;
-    --panel: rgba(10, 16, 24, 0.78);
-    --panel-border: rgba(155, 201, 255, 0.18);
-    --text-main: #f4f7fb;
-    --text-muted: #aeb9c7;
-    --accent: #8bd3ff;
-    --accent-strong: #54bdf7;
+    --bg: #14110f;
+    --panel: #231c18;
+    --panel-border: #3d3028;
+    --text: #f4ead7;
+    --muted: #bda98f;
+    --accent: #d7b26d;
+    --canvas: #191512;
+    --invalid: #d66f5c;
 }
 
 * {
@@ -17,140 +17,223 @@
 body {
     margin: 0;
     min-height: 100vh;
-    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
-    color: var(--text-main);
+    font-family: Arial, sans-serif;
+    color: var(--text);
     background:
-        radial-gradient(circle at top left, rgba(139, 211, 255, 0.18), transparent 28%),
-        radial-gradient(circle at right 20% bottom 10%, rgba(84, 189, 247, 0.12), transparent 24%),
-        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+        radial-gradient(circle at top, rgba(215, 178, 109, 0.08), transparent 28%),
+        linear-gradient(180deg, #171311, var(--bg));
 }
 
-.shell {
-    width: min(980px, calc(100% - 32px));
-    margin: 0 auto;
-    padding: 40px 0 56px;
+.app {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: 100vh;
 }
 
-.hero {
-    margin-bottom: 24px;
+.sidebar {
+    padding: 20px;
+    border-right: 1px solid var(--panel-border);
+    background: rgba(22, 18, 16, 0.94);
 }
 
 .eyebrow {
     margin: 0 0 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    font-size: 0.75rem;
     color: var(--accent);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
 }
 
 h1 {
-    margin: 0;
-    font-size: clamp(3rem, 10vw, 5.5rem);
-    line-height: 0.92;
+    margin: 0 0 10px;
+    font-size: 30px;
 }
 
-.copy {
-    max-width: 46rem;
-    margin: 16px 0 0;
-    font-size: 1rem;
-    line-height: 1.6;
-    color: var(--text-muted);
+.intro,
+.status {
+    margin: 0 0 18px;
+    color: var(--muted);
+    line-height: 1.5;
+    font-size: 14px;
 }
 
-.panel {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 14px;
-    margin-bottom: 24px;
-}
-
-.panel-card,
-.console {
+.hud {
+    margin: 0 0 18px;
+    padding: 14px;
     border: 1px solid var(--panel-border);
-    border-radius: 18px;
-    background: var(--panel);
-    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    background: rgba(39, 30, 25, 0.82);
 }
 
-.panel-card {
-    padding: 18px;
+.hud-label,
+.hud-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
 }
 
-.card-label {
-    margin: 0 0 8px;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+.hud-value {
+    margin: 6px 0 4px;
     color: var(--accent);
-}
-
-.card-value {
-    margin: 0;
-    font-size: 1.1rem;
-}
-
-.console {
-    padding: 20px;
-}
-
-.console-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 16px;
-}
-
-.console-header h2 {
-    margin: 0;
-    font-size: 1.1rem;
-}
-
-button {
-    border: 0;
-    border-radius: 999px;
-    padding: 12px 18px;
-    font: inherit;
+    font-size: 30px;
     font-weight: 700;
-    color: #062130;
-    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+}
+
+.room-list {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.room-button {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    text-align: left;
     cursor: pointer;
 }
 
-button:hover {
-    filter: brightness(1.05);
+.room-button:hover {
+    border-color: var(--accent);
 }
 
-.log {
-    min-height: 180px;
-    padding: 16px;
-    border-radius: 14px;
-    background: rgba(3, 8, 15, 0.6);
-    color: var(--text-muted);
-    font-family: "SFMono-Regular", "Consolas", monospace;
-    line-height: 1.6;
+.room-button.selected {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.log p {
-    margin: 0;
+.room-button.unaffordable {
+    opacity: 0.6;
 }
 
-.log p + p {
-    margin-top: 10px;
+.room-button.selected.unaffordable {
+    border-color: var(--invalid);
+    box-shadow: inset 0 0 0 1px var(--invalid);
 }
 
-@media (max-width: 640px) {
-    .shell {
-        width: min(100% - 20px, 980px);
-        padding-top: 24px;
+.room-title {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.room-meta {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.workspace {
+    position: relative;
+    padding: 20px;
+    overflow: auto;
+}
+
+.canvas-wrap {
+    position: relative;
+    width: fit-content;
+    padding: 14px;
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    background: rgba(28, 22, 19, 0.82);
+}
+
+canvas {
+    display: block;
+    image-rendering: pixelated;
+    background: var(--canvas);
+    cursor: crosshair;
+}
+
+.hidden {
+    display: none;
+}
+
+.room-popup {
+    position: absolute;
+    min-width: 180px;
+    padding: 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    background: rgba(30, 23, 20, 0.96);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    z-index: 5;
+}
+
+.popup-title {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.popup-slots {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    min-height: 22px;
+}
+
+.popup-slot {
+    width: 14px;
+    height: 18px;
+    opacity: 0.35;
+}
+
+.popup-slot.filled {
+    opacity: 1;
+}
+
+.popup-slot-head {
+    width: 8px;
+    height: 8px;
+    margin: 0 auto 2px;
+    border-radius: 999px;
+    background: rgba(244, 234, 215, 0.9);
+}
+
+.popup-slot-body {
+    width: 10px;
+    height: 8px;
+    margin: 0 auto;
+    border-radius: 2px;
+    background: rgba(244, 234, 215, 0.9);
+}
+
+.popup-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.popup-actions button {
+    flex: 1;
+    padding: 8px 10px;
+}
+
+.popup-sell {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid rgba(214, 111, 92, 0.45);
+    border-radius: 8px;
+    background: rgba(214, 111, 92, 0.14);
+    color: var(--text);
+}
+
+.popup-sell:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .app {
+        grid-template-columns: 1fr;
     }
 
-    .console-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    button {
-        width: 100%;
+    .sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--panel-border);
     }
 }

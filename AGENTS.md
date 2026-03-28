@@ -12,7 +12,12 @@
 
 ## Current Runtime Entry Points
 - Main page: `index.html` in repo root.
-- Supporting assets: `styles.css` and `game.js`.
+- Visual styling lives in `styles.css`.
+- Runtime JavaScript lives under `src/js/`:
+  - `config.js` for map and room definitions
+  - `state.js` for placement rules and selected-room state
+  - `render.js` for canvas and sidebar rendering
+  - `main.js` for DOM wiring and input handling
 
 ## Local Development
 - Run locally with a static server:

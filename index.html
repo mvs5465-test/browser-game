@@ -3,46 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Browser Game</title>
+    <title>Bunker Builder Prototype</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <main class="shell">
-        <section class="hero">
-            <p class="eyebrow">Placeholder Build</p>
-            <h1>Browser Game</h1>
-            <p class="copy">
-                Repo scaffold is live. This page is filler on purpose while the actual game
-                design and mechanics are still undefined.
+    <main class="app">
+        <aside class="sidebar">
+            <p class="eyebrow">Prototype</p>
+            <h1>Bunker Builder</h1>
+            <p class="intro">
+                Select a prefab room, then click the map to place it. Placement snaps to the
+                16px grid and overlapping rooms are blocked.
             </p>
-        </section>
+                <section class="hud">
+                    <p class="hud-label">Resources</p>
+                    <p id="resource-count" class="hud-value">20</p>
+                    <p id="production-rate" class="hud-note">Income: +5 every 10s</p>
+                    <p id="worker-count" class="hud-note">Workers Idle: 0/1</p>
+                </section>
+            <div id="room-list" class="room-list"></div>
+            <p id="status" class="status">Choose a room from the sidebar to place it.</p>
+        </aside>
 
-        <section class="panel">
-            <div class="panel-card">
-                <p class="card-label">Status</p>
-                <p class="card-value">Preproduction</p>
-            </div>
-            <div class="panel-card">
-                <p class="card-label">Engine</p>
-                <p class="card-value">Plain HTML/CSS/JS</p>
-            </div>
-            <div class="panel-card">
-                <p class="card-label">Mode</p>
-                <p class="card-value">Filler Content</p>
-            </div>
-        </section>
-
-        <section class="console">
-            <div class="console-header">
-                <h2>Dummy Console</h2>
-                <button id="pulse-button" type="button">Run Placeholder Action</button>
-            </div>
-            <div id="log" class="log" aria-live="polite">
-                <p>System idle. Waiting for a real game loop.</p>
+        <section class="workspace">
+            <div class="canvas-wrap">
+                <canvas id="game" width="1024" height="640" aria-label="Bunker builder map"></canvas>
+                <section id="room-popup" class="room-popup hidden" aria-live="polite">
+                    <p id="popup-room-name" class="popup-title"></p>
+                    <p id="popup-room-meta" class="hud-note"></p>
+                    <div id="popup-worker-slots" class="popup-slots"></div>
+                    <div class="popup-actions">
+                        <button id="popup-minus" type="button">-</button>
+                        <button id="popup-plus" type="button">+</button>
+                    </div>
+                    <button id="popup-sell" class="popup-sell" type="button">Sell</button>
+                </section>
             </div>
         </section>
     </main>
 
-    <script src="game.js"></script>
+    <script type="module" src="src/js/main.js"></script>
 </body>
 </html>
