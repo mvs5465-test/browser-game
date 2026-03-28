@@ -72,11 +72,39 @@ h1 {
     font-size: 13px;
 }
 
-.hud-value {
-    margin: 6px 0 4px;
-    color: var(--accent);
-    font-size: 30px;
+.hud-resource-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+}
+
+.hud-resource-value {
+    margin: 0;
+    color: var(--text);
+    font-size: 19px;
     font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.hud-resource-icon {
+    width: 16px;
+    height: 16px;
+    display: block;
+    image-rendering: pixelated;
+}
+
+.inline-resource-token {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+}
+
+.inline-resource-icon {
+    display: block;
+    image-rendering: pixelated;
+    flex: 0 0 auto;
 }
 
 .room-list {
@@ -115,15 +143,35 @@ h1 {
 }
 
 .room-title {
-    display: block;
-    margin-bottom: 4px;
     font-weight: 700;
     font-size: 15px;
 }
 
+.room-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.room-cost {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 .room-meta {
+    display: block;
     color: var(--muted);
     font-size: 13px;
+}
+
+.room-warning {
+    font-style: italic;
 }
 
 .workspace {
@@ -141,7 +189,7 @@ h1 {
     background: rgba(28, 22, 19, 0.82);
 }
 
-canvas {
+#game {
     display: block;
     image-rendering: pixelated;
     background: var(--canvas);

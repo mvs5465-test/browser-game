@@ -7,13 +7,14 @@ import {
     MAP_WIDTH,
     MINING_TICK_SECONDS,
     ROOM_TYPES,
-    STARTING_RESOURCES,
+    SMELTER_RATE_PER_WORKER,
     TILE_SIZE
 } from "./config.js";
 
 const STAIRCASE_TEMPLATE = ROOM_TYPES.find((room) => room.id === "staircase");
 const BARRACKS_TEMPLATE = ROOM_TYPES.find((room) => room.id === "barracks");
 const MINING_TEMPLATE = ROOM_TYPES.find((room) => room.id === "mining-room");
+const SMELTER_TEMPLATE = ROOM_TYPES.find((room) => room.id === "smelter");
 
 function createPlacedRoom(template, x, y, instanceId, assignedWorkers = 0, occupiedWorkers = 0, sellable = false) {
     return {
@@ -23,7 +24,9 @@ function createPlacedRoom(template, x, y, instanceId, assignedWorkers = 0, occup
         instanceId,
         assignedWorkers,
         occupiedWorkers,
-        sellable
+        sellable,
+        storedOre: 0,
+        storedIngots: 0
     };
 }
 
@@ -74,6 +77,15 @@ function createBootstrapBase() {
     );
     instanceId += 1;
 
+    const smelter = createPlacedRoom(
+        SMELTER_TEMPLATE,
+        miningRoom.x - SMELTER_TEMPLATE.width,
+        miningRoom.y,
+        instanceId
+    );
+    smelter.storedIngots = 10;
+    instanceId += 1;
+
     const barracks = createPlacedRoom(
         BARRACKS_TEMPLATE,
         lowerStaircase.x + lowerStaircase.width,
@@ -85,23 +97,24 @@ function createBootstrapBase() {
     instanceId += 1;
 
     return {
-        placedRooms: [entrance, upperStaircase, lowerStaircase, barracks, miningRoom],
+        placedRooms: [entrance, upperStaircase, lowerStaircase, barracks, miningRoom, smelter],
         starterVein: createStarterVein(entrance, miningRoom),
         nextRoomInstanceId: instanceId
     };
 }
 
 function createStarterVein(entrance, miningRoom) {
-    const starterVeinTiles = [];
-    for (let x = miningRoom.x; x < miningRoom.x + miningRoom.width; x += 1) {
-        for (let y = miningRoom.y; y < miningRoom.y + miningRoom.height; y += 1) {
-            starterVeinTiles.push(veinKey(x, y));
-        }
-    }
+    const centerX = miningRoom.x + Math.floor(miningRoom.width / 2);
+    const centerY = miningRoom.y + Math.floor(miningRoom.height / 2);
+    const starterVeinTiles = [
+        veinKey(centerX, centerY),
+        veinKey(centerX - 1, centerY),
+        veinKey(centerX + 1, centerY),
+        veinKey(centerX, centerY - 1),
+        veinKey(centerX, centerY + 1)
+    ];
 
-    const vein = createVein("starter-vein", starterVeinTiles);
-    vein.nuggetCount = 5;
-    return vein;
+    return createVein("starter-vein", starterVeinTiles);
 }
 
 export function createState() {
@@ -114,9 +127,9 @@ export function createState() {
         placedRooms: bootstrapBase.placedRooms,
         veins,
         veinTiles: veins.flatMap((vein) => vein.tiles),
-        resources: STARTING_RESOURCES,
-        miningTickTimer: MINING_TICK_SECONDS,
+        miningTickTimer: 0,
         floatingTexts: [],
+        activityParticles: [],
         nextRoomInstanceId: bootstrapBase.nextRoomInstanceId
     };
 }
@@ -166,30 +179,321 @@ export function getMiningYieldForRoom(room, veins) {
     return coveredTiles.size;
 }
 
+export function getMiningOutputForRoom(room, veins) {
+    if (room.id !== "mining-room") {
+        return 0;
+    }
+
+    const assigned = room.assignedWorkers || 0;
+    if (assigned <= 0) {
+        return 0;
+    }
+
+    const baseYield = getMiningYieldForRoom(room, veins);
+    return assigned >= room.staffSlots ? baseYield * 2 : baseYield;
+}
+
+function getRoomNeighbors(room, placedRooms) {
+    return placedRooms.filter((candidate) => candidate.instanceId !== room.instanceId && roomsAreConnected(room, candidate));
+}
+
+export function getSmelterSourceRooms(room, placedRooms) {
+    if (room.id !== "smelter") {
+        return [];
+    }
+
+    const suppliers = [];
+    const visited = new Set([room.instanceId]);
+    const queue = [room];
+
+    while (queue.length > 0) {
+        const current = queue.shift();
+        const neighbors = getRoomNeighbors(current, placedRooms);
+
+        for (const neighbor of neighbors) {
+            if (visited.has(neighbor.instanceId)) {
+                continue;
+            }
+
+            visited.add(neighbor.instanceId);
+            if (neighbor.id === "mining-room") {
+                suppliers.push(neighbor);
+                continue;
+            }
+
+            if (neighbor.id === "corridor") {
+                queue.push(neighbor);
+            }
+        }
+    }
+
+    return suppliers;
+}
+
+function getRoomStoredAmount(room) {
+    if (room.outputResource === "ore") {
+        return room.storedOre || 0;
+    }
+
+    if (room.outputResource === "ingots") {
+        return room.storedIngots || 0;
+    }
+
+    return 0;
+}
+
+export function getRoomStorageAmount(room) {
+    return getRoomStoredAmount(room);
+}
+
+export function getRoomStorageCapacity(room) {
+    return room.storageCapacity || 0;
+}
+
+export function getStorageTotals(placedRooms) {
+    return placedRooms.reduce((totals, room) => {
+        if (room.outputResource === "ore") {
+            totals.ore += room.storedOre || 0;
+            totals.oreMax += room.storageCapacity || 0;
+        }
+
+        if (room.outputResource === "ingots") {
+            totals.ingots += room.storedIngots || 0;
+            totals.ingotsMax += room.storageCapacity || 0;
+        }
+
+        return totals;
+    }, { ore: 0, oreMax: 0, ingots: 0, ingotsMax: 0 });
+}
+
+export function getAvailableIngots(placedRooms) {
+    return getStorageTotals(placedRooms).ingots;
+}
+
+function getRoomsWithResourceStorage(placedRooms, resourceType) {
+    const key = resourceType === "ore" ? "storedOre" : "storedIngots";
+    return placedRooms.filter((room) => {
+        if (resourceType === "ore") {
+            return room.outputResource === "ore";
+        }
+
+        return room.outputResource === "ingots";
+    }).sort((a, b) => (b[key] || 0) - (a[key] || 0));
+}
+
+export function canStoreResource(placedRooms, resourceType, amount, excludedRoomIds = []) {
+    if (amount <= 0) {
+        return true;
+    }
+
+    const candidateRooms = getRoomsWithResourceStorage(placedRooms, resourceType)
+        .filter((room) => !excludedRoomIds.includes(room.instanceId));
+    const freeStorage = candidateRooms.reduce(
+        (sum, room) => sum + Math.max(0, getRoomStorageCapacity(room) - getRoomStoredAmount(room)),
+        0
+    );
+
+    return freeStorage >= amount;
+}
+
+export function addResourceToStorage(placedRooms, resourceType, amount, excludedRoomIds = []) {
+    if (amount <= 0) {
+        return true;
+    }
+
+    const key = resourceType === "ore" ? "storedOre" : "storedIngots";
+    const candidateRooms = getRoomsWithResourceStorage(placedRooms, resourceType)
+        .filter((room) => !excludedRoomIds.includes(room.instanceId))
+        .sort((a, b) => {
+            const freeA = getRoomStorageCapacity(a) - getRoomStoredAmount(a);
+            const freeB = getRoomStorageCapacity(b) - getRoomStoredAmount(b);
+            return freeB - freeA;
+        });
+
+    let remaining = amount;
+    for (const room of candidateRooms) {
+        const freeStorage = Math.max(0, getRoomStorageCapacity(room) - getRoomStoredAmount(room));
+        if (freeStorage <= 0) {
+            continue;
+        }
+
+        const deposited = Math.min(freeStorage, remaining);
+        room[key] += deposited;
+        remaining -= deposited;
+        if (remaining <= 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+export function spendIngots(placedRooms, amount) {
+    if (amount <= 0) {
+        return true;
+    }
+
+    if (getAvailableIngots(placedRooms) < amount) {
+        return false;
+    }
+
+    let remaining = amount;
+    const smelters = getRoomsWithResourceStorage(placedRooms, "ingots");
+    for (const smelter of smelters) {
+        const spent = Math.min(smelter.storedIngots || 0, remaining);
+        smelter.storedIngots -= spent;
+        remaining -= spent;
+        if (remaining <= 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 export function getMiningProductionRate(placedRooms, veins) {
     return placedRooms
         .filter((room) => room.id === "mining-room")
         .reduce((sum, room) => {
-            const assigned = room.assignedWorkers || 0;
-            const baseYield = getMiningYieldForRoom(room, veins);
-            if (assigned <= 0) {
+            const freeStorage = Math.max(0, getRoomStorageCapacity(room) - getRoomStoredAmount(room));
+            return sum + Math.min(getMiningOutputForRoom(room, veins), freeStorage);
+        }, 0);
+}
+
+export function getSmeltingProductionRate(placedRooms) {
+    return placedRooms
+        .filter((room) => room.id === "smelter")
+        .reduce((sum, room) => {
+            const assignedWorkers = room.assignedWorkers || 0;
+            if (assignedWorkers <= 0) {
                 return sum;
             }
 
-            if (assigned >= room.staffSlots) {
-                return sum + baseYield * 2;
+            const freeStorage = Math.max(0, getRoomStorageCapacity(room) - getRoomStoredAmount(room));
+            if (freeStorage <= 0) {
+                return sum;
             }
 
-            return sum + baseYield;
+            const availableOre = getSmelterSourceRooms(room, placedRooms).reduce((oreSum, sourceRoom) => oreSum + (sourceRoom.storedOre || 0), 0);
+            return sum + Math.min(assignedWorkers * SMELTER_RATE_PER_WORKER, freeStorage, availableOre);
         }, 0);
+}
+
+export function getOreConsumptionRate(placedRooms) {
+    return getSmeltingProductionRate(placedRooms);
+}
+
+export function getNetOreProductionRate(placedRooms, veins) {
+    return getMiningProductionRate(placedRooms, veins) - getOreConsumptionRate(placedRooms);
+}
+
+export function getRoomActivity(room, placedRooms, veins) {
+    if (room.id === "mining-room") {
+        if ((room.assignedWorkers || 0) <= 0) {
+            return { status: "idle", label: "Idle" };
+        }
+
+        if (getRoomStoredAmount(room) >= getRoomStorageCapacity(room)) {
+            return { status: "starved", label: "Storage full" };
+        }
+
+        return getMiningOutputForRoom(room, veins) > 0
+            ? { status: "active", label: "Mining" }
+            : { status: "starved", label: "No deposit" };
+    }
+
+    if (room.id === "smelter") {
+        if ((room.assignedWorkers || 0) <= 0) {
+            return { status: "idle", label: "Idle" };
+        }
+
+        if (getRoomStoredAmount(room) >= getRoomStorageCapacity(room)) {
+            return { status: "starved", label: "Storage full" };
+        }
+
+        const availableOre = getSmelterSourceRooms(room, placedRooms).reduce((sum, sourceRoom) => sum + (sourceRoom.storedOre || 0), 0);
+        return availableOre > 0
+            ? { status: "active", label: "Smelting" }
+            : { status: "starved", label: "No input" };
+    }
+
+    return { status: "active", label: "Online" };
 }
 
 export function getMiningRooms(placedRooms) {
     return placedRooms.filter((room) => room.id === "mining-room" && (room.assignedWorkers || 0) > 0);
 }
 
-export function getMiningTickPayout(placedRooms, veins) {
-    return getMiningProductionRate(placedRooms, veins);
+export function getActiveRoomsForParticles(placedRooms, veins) {
+    return placedRooms.filter((room) => {
+        if (room.id !== "mining-room" && room.id !== "smelter") {
+            return false;
+        }
+
+        return getRoomActivity(room, placedRooms, veins).status === "active";
+    });
+}
+
+export function processProductionTick(state) {
+    const tickEvents = [];
+
+    for (const room of state.placedRooms) {
+        if (room.id === "mining-room") {
+            const produced = Math.min(
+                getMiningOutputForRoom(room, state.veins),
+                Math.max(0, getRoomStorageCapacity(room) - getRoomStoredAmount(room))
+            );
+            if (produced > 0) {
+                room.storedOre += produced;
+                tickEvents.push({
+                    room,
+                    amount: produced,
+                    resourceType: "ore"
+                });
+            }
+        }
+    }
+
+    for (const room of state.placedRooms) {
+        if (room.id !== "smelter" || (room.assignedWorkers || 0) <= 0) {
+            continue;
+        }
+
+        const freeStorage = Math.max(0, getRoomStorageCapacity(room) - getRoomStoredAmount(room));
+        if (freeStorage <= 0) {
+            continue;
+        }
+
+        let desiredOre = Math.min((room.assignedWorkers || 0) * SMELTER_RATE_PER_WORKER, freeStorage);
+        let smelted = 0;
+        const sourceRooms = getSmelterSourceRooms(room, state.placedRooms);
+
+        for (const sourceRoom of sourceRooms) {
+            if (desiredOre <= 0) {
+                break;
+            }
+
+            const pulled = Math.min(sourceRoom.storedOre || 0, desiredOre);
+            if (pulled <= 0) {
+                continue;
+            }
+
+            sourceRoom.storedOre -= pulled;
+            desiredOre -= pulled;
+            smelted += pulled;
+        }
+
+        if (smelted > 0) {
+            room.storedIngots += smelted;
+            tickEvents.push({
+                room,
+                amount: smelted,
+                resourceType: "ingots"
+            });
+        }
+    }
+
+    return tickEvents;
 }
 
 export function getMiningTickSeconds() {
@@ -228,12 +532,16 @@ export function unassignWorkerFromRoom(state, roomInstanceId) {
 
 export function recruitWorkerInBarracks(state, roomInstanceId, recruitCost) {
     const room = state.placedRooms.find((item) => item.instanceId === roomInstanceId);
-    if (!room || room.id !== "barracks" || room.occupiedWorkers >= room.workerCapacity || state.resources < recruitCost) {
+    const occupiedWorkers = room?.occupiedWorkers || 0;
+    if (!room || room.id !== "barracks" || occupiedWorkers >= room.workerCapacity || getAvailableIngots(state.placedRooms) < recruitCost) {
         return false;
     }
 
-    room.occupiedWorkers += 1;
-    state.resources -= recruitCost;
+    if (!spendIngots(state.placedRooms, recruitCost)) {
+        return false;
+    }
+
+    room.occupiedWorkers = occupiedWorkers + 1;
     return true;
 }
 
@@ -489,6 +797,22 @@ export function validateRoomSale(roomToSell, placedRooms) {
         };
     }
 
+    const oreToTransfer = roomToSell.storedOre || 0;
+    if (!canStoreResource(remainingRooms, "ore", oreToTransfer)) {
+        return {
+            ok: false,
+            reason: "Cannot sell this room because there is nowhere to store its contents."
+        };
+    }
+
+    const ingotsToTransfer = (roomToSell.storedIngots || 0) + Math.floor(roomToSell.cost / 2);
+    if (!canStoreResource(remainingRooms, "ingots", ingotsToTransfer)) {
+        return {
+            ok: false,
+            reason: "Cannot sell this room because there is not enough storage for its contents and refund."
+        };
+    }
+
     return { ok: true, refund: Math.floor(roomToSell.cost / 2) };
 }
 
@@ -500,7 +824,8 @@ export function sellRoom(state, roomInstanceId) {
     }
 
     state.placedRooms = state.placedRooms.filter((item) => item.instanceId !== roomInstanceId);
-    state.resources += validation.refund;
+    addResourceToStorage(state.placedRooms, "ore", room.storedOre || 0);
+    addResourceToStorage(state.placedRooms, "ingots", (room.storedIngots || 0) + validation.refund);
     return {
         ok: true,
         refund: validation.refund,
@@ -564,7 +889,7 @@ export function validateRoomPlacement(candidate, placedRooms, veins = []) {
     }
 
     if (candidate.id === "mining-room" && !roomTouchesVein(candidate, veins)) {
-        return { ok: false, reason: "Mining Room must be placed on top of an ore vein." };
+        return { ok: false, reason: "Mining Room must be placed on top of a deposit." };
     }
 
     return { ok: true };

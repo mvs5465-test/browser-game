@@ -1,5 +1,5 @@
 import { GRASS_ROW, MAP_HEIGHT, MAP_WIDTH, ROOM_TYPES, SKY_ROWS, TILE_SIZE } from "./config.js";
-import { canPlaceRoom, getSelectedRoom } from "./state.js";
+import { canPlaceRoom, getAvailableIngots, getRoomActivity, getRoomStorageAmount, getRoomStorageCapacity, getSelectedRoom } from "./state.js";
 
 export function renderSidebar(roomList, state, onSelectRoom) {
     roomList.innerHTML = "";
@@ -8,8 +8,9 @@ export function renderSidebar(roomList, state, onSelectRoom) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "room-button";
-        const unaffordable = state.resources < room.cost;
-        if (state.resources < room.cost) {
+        const availableIngots = getAvailableIngots(state.placedRooms);
+        const unaffordable = availableIngots < room.cost;
+        if (unaffordable) {
             button.classList.add("unaffordable");
         }
 
@@ -17,14 +18,101 @@ export function renderSidebar(roomList, state, onSelectRoom) {
             button.classList.add("selected");
         }
 
-        button.innerHTML = `
-            <span class="room-title">${room.name}</span>
-            <span class="room-meta">${room.width}x${room.height} tiles • Cost ${room.cost}${unaffordable ? " • Cannot afford" : ""}</span>
-        `;
+        const titleRow = document.createElement("span");
+        titleRow.className = "room-title-row";
+
+        const title = document.createElement("span");
+        title.className = "room-title";
+        title.textContent = room.name;
+
+        const cost = document.createElement("span");
+        cost.className = "room-cost";
+        cost.append(createInlineResourceToken("ingots", room.cost, 12));
+
+        titleRow.append(title, cost);
+
+        const meta = document.createElement("span");
+        meta.className = "room-meta";
+        meta.textContent = room.description;
+        if (unaffordable) {
+            const warning = document.createElement("em");
+            warning.className = "room-warning";
+            warning.textContent = "Cannot afford";
+            meta.append(" • ", warning);
+        }
+
+        button.append(titleRow, meta);
 
         button.addEventListener("click", () => onSelectRoom(room.id));
         roomList.append(button);
     }
+}
+
+export function drawResourceIcon(ctx, resourceType, x, y, size = 16) {
+    if (!ctx) {
+        return;
+    }
+
+    const scale = size / 16;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (resourceType === "ore") {
+        ctx.fillStyle = "#d8b84f";
+        ctx.fillRect(2 * scale, 8 * scale, 6 * scale, 5 * scale);
+        ctx.fillRect(6 * scale, 4 * scale, 5 * scale, 6 * scale);
+        ctx.fillRect(9 * scale, 8 * scale, 4 * scale, 4 * scale);
+        ctx.fillStyle = "rgba(255, 241, 179, 0.75)";
+        ctx.fillRect(4 * scale, 6 * scale, 2 * scale, 2 * scale);
+        ctx.fillRect(8 * scale, 6 * scale, 2 * scale, 2 * scale);
+        ctx.fillRect(10 * scale, 9 * scale, 1.5 * scale, 1.5 * scale);
+        ctx.strokeStyle = "rgba(110, 79, 28, 0.75)";
+        ctx.lineWidth = Math.max(1, scale);
+        ctx.strokeRect(2.5 * scale, 8.5 * scale, 5 * scale, 4 * scale);
+        ctx.strokeRect(6.5 * scale, 4.5 * scale, 4 * scale, 5 * scale);
+        ctx.strokeRect(9.5 * scale, 8.5 * scale, 3 * scale, 3 * scale);
+    } else if (resourceType === "ingots") {
+        ctx.fillStyle = "#d8b84f";
+        ctx.fillRect(2 * scale, 6 * scale, 12 * scale, 7 * scale);
+        ctx.fillStyle = "rgba(255, 241, 179, 0.9)";
+        ctx.fillRect(2 * scale, 6 * scale, 12 * scale, 2 * scale);
+        ctx.fillStyle = "rgba(186, 141, 54, 0.9)";
+        ctx.fillRect(3 * scale, 11 * scale, 10 * scale, 1.5 * scale);
+        ctx.strokeStyle = "rgba(110, 79, 28, 0.7)";
+        ctx.lineWidth = Math.max(1, scale);
+        ctx.strokeRect(2.5 * scale, 6.5 * scale, 11 * scale, 6 * scale);
+    }
+
+    ctx.restore();
+}
+
+export function paintResourceIconCanvas(canvas, resourceType) {
+    const iconCtx = canvas?.getContext("2d");
+    if (!iconCtx) {
+        return;
+    }
+
+    iconCtx.clearRect(0, 0, canvas.width, canvas.height);
+    drawResourceIcon(iconCtx, resourceType, 0, 0, Math.min(canvas.width, canvas.height));
+}
+
+export function createResourceIconCanvas(resourceType, size = 16, className = "inline-resource-icon") {
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    canvas.className = className;
+    canvas.setAttribute("aria-hidden", "true");
+    paintResourceIconCanvas(canvas, resourceType);
+    return canvas;
+}
+
+export function createInlineResourceToken(resourceType, value, size = 14) {
+    const token = document.createElement("span");
+    token.className = "inline-resource-token";
+    token.append(createResourceIconCanvas(resourceType, size));
+    token.append(document.createTextNode(String(value)));
+    return token;
 }
 
 function drawWorkerSilhouette(ctx, x, y, filled) {
@@ -236,6 +324,25 @@ function drawEntranceArt(ctx, bounds) {
     ctx.fillRect(leftX + 2, topY + 5, rightX - leftX - 2, frameHeight - 6);
 }
 
+function drawSmelterArt(ctx, bounds) {
+    if (bounds.width < 14 || bounds.height < 14) {
+        return;
+    }
+
+    const furnaceWidth = bounds.width * 0.48;
+    const furnaceHeight = bounds.height * 0.58;
+    const furnaceX = bounds.x + (bounds.width - furnaceWidth) / 2;
+    const furnaceY = bounds.y + bounds.height * 0.22;
+
+    ctx.fillStyle = "rgba(88, 54, 43, 0.72)";
+    ctx.fillRect(furnaceX, furnaceY, furnaceWidth, furnaceHeight);
+    ctx.fillStyle = "rgba(230, 154, 92, 0.34)";
+    ctx.fillRect(furnaceX + furnaceWidth * 0.22, furnaceY + furnaceHeight * 0.28, furnaceWidth * 0.56, furnaceHeight * 0.34);
+    ctx.fillStyle = "rgba(109, 77, 64, 0.72)";
+    ctx.fillRect(furnaceX + furnaceWidth * 0.72, furnaceY - 6, 5, 8);
+    ctx.fillRect(furnaceX - 6, furnaceY + furnaceHeight - 5, furnaceWidth + 12, 4);
+}
+
 function drawRoomArt(ctx, room, px, py, pw, ph) {
     const bounds = getRoomArtBounds(px, py, pw, ph);
     ctx.__roomOccupiedWorkers = room.occupiedWorkers || 0;
@@ -253,6 +360,9 @@ function drawRoomArt(ctx, room, px, py, pw, ph) {
         case "entrance":
             drawEntranceArt(ctx, bounds);
             break;
+        case "smelter":
+            drawSmelterArt(ctx, bounds);
+            break;
         default:
             break;
     }
@@ -260,7 +370,80 @@ function drawRoomArt(ctx, room, px, py, pw, ph) {
     delete ctx.__roomOccupiedWorkers;
 }
 
-function drawRoom(ctx, room, alpha = 1) {
+function drawStorageBar(ctx, room, px, py, pw, ph) {
+    const capacity = getRoomStorageCapacity(room);
+    if (!capacity) {
+        return;
+    }
+
+    const amount = getRoomStorageAmount(room);
+    const ratio = Math.max(0, Math.min(1, amount / capacity));
+    const resourceType = room.outputResource === "ore" ? "ore" : "ingots";
+    const iconSize = 12;
+    const iconGap = 4;
+    const barWidth = Math.max(18, pw - 14 - iconSize - iconGap);
+    const barHeight = 6;
+    const totalWidth = iconSize + iconGap + barWidth;
+    const barX = px + (pw - totalWidth) / 2 + iconSize + iconGap;
+    const barY = py + ph - 10;
+    const iconX = barX - iconSize - iconGap;
+    const iconY = barY - 3;
+
+    ctx.fillStyle = "rgba(44, 30, 21, 0.35)";
+    ctx.fillRect(barX, barY, barWidth, barHeight);
+    ctx.fillStyle = "rgba(216, 184, 79, 0.9)";
+    ctx.fillRect(barX + 1, barY + 1, Math.max(0, (barWidth - 2) * ratio), barHeight - 2);
+    ctx.strokeStyle = "rgba(55, 37, 25, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX + 0.5, barY + 0.5, barWidth - 1, barHeight - 1);
+    drawResourceIcon(ctx, resourceType, iconX, iconY, iconSize);
+}
+
+function drawStatusLight(ctx, room, state, px, py, pw) {
+    if (room.id === "entrance" || room.id === "staircase" || room.id === "corridor") {
+        return;
+    }
+
+    const activity = getRoomActivity(room, state.placedRooms, state.veins);
+    const color = activity.status === "active"
+        ? "rgba(101, 212, 111, 0.95)"
+        : activity.status === "starved"
+            ? "rgba(237, 201, 92, 0.95)"
+            : "rgba(228, 96, 84, 0.95)";
+    const lightX = px + 9;
+    const lightY = py + TILE_SIZE / 2;
+
+    ctx.beginPath();
+    ctx.arc(lightX, lightY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(44, 25, 14, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+}
+
+function drawOccupancyTint(ctx, room, px, py, pw, ph) {
+    const hasWorkerState = room.staffSlots > 0 || room.workerCapacity > 0;
+    if (!hasWorkerState) {
+        return;
+    }
+
+    const occupiedCount = room.staffSlots > 0 ? (room.assignedWorkers || 0) : (room.occupiedWorkers || 0);
+    if (occupiedCount > 0) {
+        ctx.fillStyle = "rgba(255, 240, 200, 0.08)";
+        ctx.fillRect(px + 2, py + 2, pw - 4, ph - 4);
+
+        ctx.strokeStyle = "rgba(255, 232, 173, 0.38)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + 2.5, py + 2.5, pw - 5, ph - 5);
+        return;
+    }
+
+    ctx.fillStyle = "rgba(55, 44, 38, 0.16)";
+    ctx.fillRect(px + 2, py + 2, pw - 4, ph - 4);
+}
+
+function drawRoom(ctx, room, state, alpha = 1) {
     const px = room.x * TILE_SIZE;
     const py = room.y * TILE_SIZE;
     const pw = room.width * TILE_SIZE;
@@ -316,8 +499,11 @@ function drawRoom(ctx, room, alpha = 1) {
     ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
 
     ctx.globalAlpha = alpha;
+    drawOccupancyTint(ctx, room, px, py, pw, ph);
     drawHeaderDots(ctx, room, px, py, pw);
     drawRoomArt(ctx, room, px, py, pw, ph);
+    drawStorageBar(ctx, room, px, py, pw, ph);
+    drawStatusLight(ctx, room, state, px, py, pw);
     ctx.restore();
 }
 
@@ -336,7 +522,7 @@ function drawPreview(ctx, state) {
         x: state.hoverTile.x,
         y: state.hoverTile.y
     };
-    const valid = state.resources >= room.cost && canPlaceRoom(preview, state.placedRooms, state.veins);
+    const valid = getAvailableIngots(state.placedRooms) >= room.cost && canPlaceRoom(preview, state.placedRooms, state.veins);
 
     ctx.save();
     ctx.fillStyle = valid ? "rgba(93, 180, 104, 0.28)" : "rgba(214, 111, 92, 0.34)";
@@ -348,7 +534,7 @@ function drawPreview(ctx, state) {
     );
     ctx.restore();
 
-    drawRoom(ctx, preview, 0.6);
+    drawRoom(ctx, preview, state, 0.6);
 
     ctx.save();
     ctx.strokeStyle = valid ? "rgba(93, 220, 118, 0.98)" : "rgba(232, 95, 84, 0.98)";
@@ -364,6 +550,9 @@ function drawPreview(ctx, state) {
 
 function drawFloatingTexts(ctx, state) {
     for (const text of state.floatingTexts) {
+        const label = `+${text.amount}`;
+        const iconSize = 12;
+        const iconGap = 4;
         const px = (text.x + text.width / 2) * TILE_SIZE;
         const py = text.y * TILE_SIZE - text.offsetY;
 
@@ -371,9 +560,25 @@ function drawFloatingTexts(ctx, state) {
         ctx.globalAlpha = text.life / text.maxLife;
         ctx.fillStyle = "#ffe38a";
         ctx.font = "bold 18px Arial";
-        ctx.textAlign = "center";
+        ctx.textAlign = "left";
         ctx.textBaseline = "bottom";
-        ctx.fillText(text.label, px, py);
+        const labelWidth = ctx.measureText(label).width;
+        const totalWidth = labelWidth + iconGap + iconSize;
+        const startX = px - totalWidth / 2;
+        ctx.fillText(label, startX, py);
+        drawResourceIcon(ctx, text.resourceType, startX + labelWidth + iconGap, py - iconSize + 1, iconSize);
+        ctx.restore();
+    }
+}
+
+function drawActivityParticles(ctx, state) {
+    for (const particle of state.activityParticles) {
+        ctx.save();
+        ctx.globalAlpha = particle.life / particle.maxLife;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+        ctx.fillStyle = particle.color;
+        ctx.fill();
         ctx.restore();
     }
 }
@@ -382,7 +587,8 @@ export function drawScene(ctx, canvas, state) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawBackground(ctx, state.veinTiles);
     drawGrid(ctx, canvas);
-    state.placedRooms.forEach((room) => drawRoom(ctx, room));
+    state.placedRooms.forEach((room) => drawRoom(ctx, room, state));
     drawPreview(ctx, state);
+    drawActivityParticles(ctx, state);
     drawFloatingTexts(ctx, state);
 }
